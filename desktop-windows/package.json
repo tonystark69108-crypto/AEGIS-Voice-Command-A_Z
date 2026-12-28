@@ -1,0 +1,53 @@
+{
+  "name": "aegis-voice-command",
+  "productName": "AEGIS Voice Command",
+  "version": "1.0.0",
+  "description": "Cross-platform AI voice command and Windows desktop automation assistant.",
+  "author": "AEGIS Systems",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build-exe": "electron-builder --win nsis portable --x64"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.aegis.voicecommand",
+    "productName": "AEGIS Voice Command",
+    "forceCodeSigning": false,
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist-exe"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "desktop-ui.html",
+      "icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

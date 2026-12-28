@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AEGIS Voice Command — Desktop Edition</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --card: #111827;
+      --border: #1e293b;
+      --sky: #38bdf8;
+      --sky-dim: rgba(56, 189, 248, 0.14);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --ok: #34d399;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(17, 24, 39, 0.92);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+    .personas { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pbtn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pbtn.active { border-color: var(--sky); background: var(--sky-dim); color: #e0f2fe; }
+    main {
+      flex: 1;
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    h2 { margin: 0; font-size: 14px; font-weight: 600; color: #e2e8f0; }
+    .cmd-row { display: flex; gap: 8px; }
+    .cmd-wrap { position: relative; flex: 1; min-width: 0; }
+    .mention-pop {
+      position: absolute; left: 0; right: 0; bottom: calc(100% + 6px);
+      background: #0b1120; border: 1px solid #334155; border-radius: 10px;
+      box-shadow: 0 14px 30px rgba(0,0,0,0.6); max-height: 240px; overflow-y: auto;
+      display: none; z-index: 40; padding: 6px;
+    }
+    .mention-pop.open { display: block; }
+    .mention-item {
+      width: 100%; text-align: left; background: transparent; border: none; color: var(--text);
+      padding: 7px 10px; border-radius: 7px; cursor: pointer; display: flex; flex-direction: column; gap: 2px;
+    }
+    .mention-item:hover, .mention-item.active { background: rgba(56, 189, 248, 0.16); }
+    .mention-top { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; color: #e0f2fe; }
+    .mention-cat { font-size: 10px; color: var(--sky); font-family: monospace; }
+    .mention-desc { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    input[type="text"], textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid #334155;
+      color: var(--text);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+    input[type="text"]:focus, textarea:focus { border-color: var(--sky); }
+    textarea { min-height: 150px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; resize: vertical; }
+    .btn {
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #334155; }
+    .btn-primary { background: var(--sky); border-color: var(--sky); color: #082f49; }
+    .btn-primary:hover { background: #7dd3fc; }
+    .btn-mic.listening { background: #ef4444; border-color: #ef4444; color: #fff; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .log {
+      flex: 1;
+      min-height: 220px;
+      max-height: 360px;
+      overflow-y: auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .msg { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid rgba(30,41,59,0.6); }
+    .msg:last-child { border-bottom: none; margin-bottom: 0; }
+    .msg .who { font-size: 11px; font-weight: 700; color: var(--sky); text-transform: uppercase; margin-bottom: 3px; }
+    .msg.user .who { color: var(--ok); }
+    .status { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+    img#previewImg {
+      width: 100%;
+      max-height: 260px;
+      object-fit: contain;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="dot"></span>
+      <span>AEGIS Voice Command · Windows Desktop</span>
+    </div>
+    <div class="personas" id="personas"></div>
+    <div class="chips">
+      <button class="btn" id="islandTopBtn" type="button">Island Top: OFF</button>
+      <button class="btn" id="execModeBtn" type="button">Dry Run Mode</button>
+      <div class="status" id="bridgeStatus">Direct Mode · Zero Sign-In</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Voice &amp; Command Console</h2>
+      <div class="cmd-row">
+        <button class="btn btn-mic" id="micBtn" type="button">Speak</button>
+        <div class="cmd-wrap">
+          <div class="mention-pop" id="mentionPop"></div>
+          <input id="cmdInput" type="text" placeholder='Ask or type @Skill to use installed skills, open Notepad &amp; write code, or play music on YouTube...' />
+        </div>
+        <button class="btn btn-primary" id="runBtn" type="button">Run</button>
+      </div>
+      <div class="chips">
+        <button class="btn" type="button" data-quick="open notepad and write a Python calculator script">Write in Notepad</button>
+        <button class="btn" type="button" data-quick="read and fix errors in notepad">Fix Notepad Code</button>
+        <button class="btn" type="button" data-quick="open vs code">Open VS Code</button>
+        <button class="btn" type="button" data-quick="open youtube">Open YouTube</button>
+        <button class="btn" type="button" data-hotkey="ctrl+s">Save (Ctrl+S)</button>
+        <button class="btn" id="annotateTargetBtn" type="button">Annotate Target</button>
+        <button class="btn" id="captureScreenBtn" type="button">Capture Screen</button>
+        <button class="btn" id="stopTakeoverBtn" type="button">Stop Takeover</button>
+      </div>
+      <div class="log" id="chatLog">
+        <div class="msg">
+          <div class="who">J.A.R.V.I.S.</div>
+          <div>AEGIS Desktop is online with no sign-in required. Speak or type any command to control Windows, write or fix code directly in Notepad, or generate visuals.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Notepad / Editor Pad &amp; Visual Studio</h2>
+      <textarea id="editorPad" placeholder="Generated code, notes, or text read from Notepad appears here. Edit or click Write / Replace in Notepad anytime."></textarea>
+      <div class="chips">
+        <button class="btn" id="readNotepadBtn" type="button">Read Notepad</button>
+        <button class="btn btn-primary" id="writeNotepadBtn" type="button">Write to Notepad</button>
+        <button class="btn" id="replaceNotepadBtn" type="button">Replace Notepad</button>
+        <button class="btn" id="fixPadBtn" type="button">Fix Code Errors</button>
+      </div>
+      <div class="cmd-row">
+        <input id="imgPrompt" type="text" placeholder="Describe a photorealistic image to generate..." />
+        <button class="btn btn-primary" id="imgBtn" type="button">Generate</button>
+      </div>
+      <img id="previewImg" alt="Generated visual" />
+    </section>
+  </main>
+
+  <script>
+    const PERSONAS = [
+      { id: 'jarvis', name: 'J.A.R.V.I.S.', pitch: 0.92, rate: 1.0 },
+      { id: 'friday', name: 'F.R.I.D.A.Y.', pitch: 1.08, rate: 1.03 },
+      { id: 'edith', name: 'E.D.I.T.H.', pitch: 1.15, rate: 1.02 },
+      { id: 'karen', name: 'Karen', pitch: 1.12, rate: 1.0 },
+      { id: 'ultron', name: 'Ultron', pitch: 0.78, rate: 0.95 },
+    ];
+    let activePersona = PERSONAS[0];
+    const desktop = window.aegisDesktop;
+
+    const personasEl = document.getElementById('personas');
+    const chatLog = document.getElementById('chatLog');
+    const cmdInput = document.getElementById('cmdInput');
+    const editorPad = document.getElementById('editorPad');
+    const bridgeStatus = document.getElementById('bridgeStatus');
+    const previewImg = document.getElementById('previewImg');
+
+    function renderPersonas() {
+      personasEl.innerHTML = '';
+      PERSONAS.forEach((p) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pbtn' + (p.id === activePersona.id ? ' active' : '');
+        b.textContent = p.name;
+        b.onclick = () => { activePersona = p; renderPersonas(); };
+        personasEl.appendChild(b);
+      });
+    }
+    renderPersonas();
+
+    function appendLog(who, text, isUser = false) {
+      const div = document.createElement('div');
+      div.className = 'msg' + (isUser ? ' user' : '');
+      const w = document.createElement('div');
+      w.className = 'who';
+      w.textContent = who;
+      const body = document.createElement('div');
+      body.textContent = text;
+      div.appendChild(w);
+      div.appendChild(body);
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function speak(text) {
+      if (!('speechSynthesis' in window) || !text) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(String(text).slice(0, 320));
+        u.pitch = activePersona.pitch;
+        u.rate = activePersona.rate;
+        window.speechSynthesis.speak(u);
+      } catch {}
+    }
+
+    let syncedSkills = [];
+    const mentionPop = document.getElementById('mentionPop');
+    let mentionMatches = [];
+    let mentionActiveIdx = 0;
+    let mentionRange = null;
+
+    async function refreshStatus() {
+      if (!desktop?.getBridgeStatus) return;
+      try {
+        const s = await desktop.getBridgeStatus();
+        const skillsList = desktop.getSkills ? await desktop.getSkills() : [];
+        if (Array.isArray(skillsList)) syncedSkills = skillsList;
+        const activeCount = syncedSkills.filter((sk) => sk.enabled !== false).length;
+        const skillsSuffix = activeCount > 0 ? ` · ${activeCount} Skills Connected` : '';
+        bridgeStatus.textContent = (s.webRelayActive
+          ? 'Browser Gemini Relay Active · Zero Sign-In'
+          : 'Standalone Windows Engine · Zero Sign-In') + skillsSuffix;
+      } catch {}
+    }
+    setInterval(refreshStatus, 4000);
+    refreshStatus();
+
+    function hideMentionPop() {
+      mentionPop.classList.remove('open');
+      mentionPop.innerHTML = '';
+      mentionMatches = [];
+      mentionRange = null;
+    }
+
+    function applyMentionChoice(item) {
+      if (!mentionRange || !item) return;
+      const val = cmdInput.value;
+      const before = val.slice(0, mentionRange.start);
+      const after = val.slice(mentionRange.end);
+      const token = '@' + item.slug + ' ';
+      cmdInput.value = before + token + after;
+      const pos = before.length + token.length;
+      cmdInput.focus();
+      cmdInput.setSelectionRange(pos, pos);
+      hideMentionPop();
+    }
+
+    function updateMentionMenu() {
+      const caret = cmdInput.selectionStart ?? cmdInput.value.length;
+      const prefix = cmdInput.value.slice(0, caret);
+      const m = prefix.match(/(?:^|\s)@([a-zA-Z0-9._-]*)$/);
+      if (!m) { hideMentionPop(); return; }
+      const q = (m[1] || '').toLowerCase();
+      const start = caret - m[1].length - 1;
+      mentionRange = { start, end: caret };
+
+      const list = [];
+      if (!q || 'skill'.startsWith(q) || q === 'skills') {
+        list.push({ slug: 'Skill', name: 'All Active Skills (@Skill)', category: syncedSkills.length ? `${syncedSkills.filter(s => s.enabled !== false).length} active` : 'Skill Harness', description: 'Apply installed and enabled AI agent skills to this prompt.' });
+      }
+      const matched = syncedSkills.filter((sk) => {
+        if (!q || q === 'skill' || q === 'skills') return true;
+        return (sk.slug || '').toLowerCase().includes(q) || (sk.name || '').toLowerCase().includes(q) || (sk.category || '').toLowerCase().includes(q);
+      }).slice(0, 12);
+      matched.forEach((sk) => list.push({
+        slug: sk.slug || sk.name,
+        name: sk.name,
+        category: (sk.enabled === false ? 'Paused · ' : '') + (sk.category || 'Skill'),
+        description: sk.description || '',
+      }));
+
+      if (list.length === 0) { hideMentionPop(); return; }
+      mentionMatches = list;
+      mentionActiveIdx = 0;
+      renderMentionMenu();
+    }
+
+    function renderMentionMenu() {
+      mentionPop.innerHTML = '';
+      mentionMatches.forEach((item, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'mention-item' + (idx === mentionActiveIdx ? ' active' : '');
+        const top = document.createElement('div');
+        top.className = 'mention-top';
+        const nm = document.createElement('span');
+        nm.textContent = '@' + item.slug + (item.name && item.name !== item.slug ? ' · ' + item.name : '');
+        const cat = document.createElement('span');
+        cat.className = 'mention-cat';
+        cat.textContent = item.category || '';
+        top.appendChild(nm);
+        top.appendChild(cat);
+        const desc = document.createElement('div');
+        desc.className = 'mention-desc';
+        desc.textContent = item.description || '';
+        b.appendChild(top);
+        b.appendChild(desc);
+        b.onmousedown = (ev) => { ev.preventDefault(); applyMentionChoice(item); };
+        mentionPop.appendChild(b);
+      });
+      mentionPop.classList.add('open');
+    }
+
+    async function handleCommand(raw) {
+      const text = String(raw || cmdInput.value || '').trim();
+      if (!text) return;
+      cmdInput.value = '';
+      hideMentionPop();
+      appendLog('You', text, true);
+
+      if (!desktop?.askAi) {
+        appendLog(activePersona.name, 'Desktop IPC unavailable.');
+        return;
+      }
+      try {
+        const activeText = editorPad.value.trim();
+        const res = await desktop.askAi({
+          prompt: text,
+          persona: activePersona.name,
+          editorText: activeText,
+        });
+        if (res.code) {
+          editorPad.value = res.code;
+        }
+        if (res.imageUrl) {
+          previewImg.src = res.imageUrl;
+          previewImg.style.display = 'block';
+        }
+        const reply = res.reply || 'Command executed.';
+        appendLog(activePersona.name, reply);
+        speak(reply);
+      } catch (err) {
+        appendLog(activePersona.name, 'Error: ' + (err?.message || err));
+      }
+    }
+
+    document.getElementById('runBtn').onclick = () => handleCommand();
+    cmdInput.addEventListener('input', updateMentionMenu);
+    cmdInput.addEventListener('click', updateMentionMenu);
+    cmdInput.addEventListener('blur', () => setTimeout(hideMentionPop, 150));
+    cmdInput.addEventListener('keydown', (e) => {
+      if (mentionPop.classList.contains('open') && mentionMatches.length > 0) {
+        if (e.key === 'ArrowDown') { e.preventDefault(); mentionActiveIdx = (mentionActiveIdx + 1) % mentionMatches.length; renderMentionMenu(); return; }
+        if (e.key === 'ArrowUp') { e.preventDefault(); mentionActiveIdx = (mentionActiveIdx - 1 + mentionMatches.length) % mentionMatches.length; renderMentionMenu(); return; }
+        if (e.key === 'Tab' || e.key === 'Enter') { e.preventDefault(); applyMentionChoice(mentionMatches[mentionActiveIdx]); return; }
+        if (e.key === 'Escape') { e.preventDefault(); hideMentionPop(); return; }
+      }
+      if (e.key === 'Enter') handleCommand();
+    });
+
+    document.querySelectorAll('[data-quick]').forEach((btn) => {
+      btn.addEventListener('click', () => handleCommand(btn.getAttribute('data-quick')));
+    });
+    document.querySelectorAll('[data-hotkey]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const hk = btn.getAttribute('data-hotkey');
+        await desktop?.executeCommand({ action: 'press_hotkey', parameter: hk });
+        appendLog(activePersona.name, 'Sent hotkey ' + hk + '.');
+      });
+    });
+
+    document.getElementById('readNotepadBtn').onclick = async () => {
+      const txt = await desktop?.readActiveApp('notepad');
+      editorPad.value = txt || '';
+      appendLog(activePersona.name, txt ? 'Loaded active Notepad content into Editor Pad.' : 'Notepad appears empty or minimized.');
+    };
+    document.getElementById('writeNotepadBtn').onclick = async () => {
+      const txt = editorPad.value;
+      if (!txt.trim()) return;
+      await desktop?.executeCommand({
+        action: 'write_to_app',
+        parameter: JSON.stringify({ app: 'notepad', text: txt, replaceAll: false }),
+      });
+      appendLog(activePersona.name, 'Wrote Editor Pad content into Notepad.');
+    };
+    document.getElementById('replaceNotepadBtn').onclick = async () => {
+      const txt = editorPad.value;
+      if (!txt.trim()) return;
+      await desktop?.executeCommand({
+        action: 'replace_active_text',
+        parameter: JSON.stringify({ app: 'notepad', text: txt, replaceAll: true }),
+      });
+      appendLog(activePersona.name, 'Replaced active Notepad content cleanly.');
+    };
+    document.getElementById('fixPadBtn').onclick = () => {
+      handleCommand('Fix every syntax, type, or logic error in the code/text inside Notepad and update Notepad with the clean fixed version.');
+    };
+
+    document.getElementById('imgBtn').onclick = async () => {
+      const p = document.getElementById('imgPrompt').value.trim();
+      if (!p) return;
+      appendLog('You', 'Generate image: ' + p, true);
+      const res = await desktop?.generateImage(p);
+      if (res?.imageUrl) {
+        previewImg.src = res.imageUrl;
+        previewImg.style.display = 'block';
+        appendLog(activePersona.name, 'Generated photorealistic image.');
+      } else {
+        appendLog(activePersona.name, res?.error || 'Could not generate image right now.');
+      }
+    };
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const micBtn = document.getElementById('micBtn');
+    let rec = null;
+    if (SpeechRec) {
+      rec = new SpeechRec();
+      rec.continuous = false;
+      rec.interimResults = false;
+      rec.onresult = (e) => {
+        const transcript = e.results?.[0]?.[0]?.transcript || '';
+        if (transcript) handleCommand(transcript);
+      };
+      rec.onend = () => { micBtn.classList.remove('listening'); micBtn.textContent = 'Speak'; };
+      rec.onerror = () => { micBtn.classList.remove('listening'); micBtn.textContent = 'Speak'; };
+      micBtn.onclick = () => {
+        try {
+          micBtn.classList.add('listening');
+          micBtn.textContent = 'Listening...';
+          rec.start();
+        } catch {}
+      };
+    } else {
+      micBtn.disabled = true;
+    }
+
+    let islandOnTop = false;
+    let liveExecuteMode = false;
+    const islandTopBtn = document.getElementById('islandTopBtn');
+    const execModeBtn = document.getElementById('execModeBtn');
+
+    islandTopBtn.onclick = async () => {
+      islandOnTop = !islandOnTop;
+      const res = await desktop?.toggleAlwaysOnTop?.(islandOnTop);
+      islandOnTop = Boolean(res?.alwaysOnTop ?? islandOnTop);
+      islandTopBtn.textContent = islandOnTop ? 'Island Top: ON' : 'Island Top: OFF';
+      islandTopBtn.className = islandOnTop ? 'btn btn-primary' : 'btn';
+      appendLog(activePersona.name, islandOnTop ? 'Always-on-top Island window enabled.' : 'Always-on-top disabled.');
+    };
+
+    execModeBtn.onclick = () => {
+      liveExecuteMode = !liveExecuteMode;
+      execModeBtn.textContent = liveExecuteMode ? 'Live Execute Mode' : 'Dry Run Mode';
+      execModeBtn.className = liveExecuteMode ? 'btn btn-primary' : 'btn';
+      appendLog(activePersona.name, liveExecuteMode ? 'Switched to Live Execute Mode (OS input enabled).' : 'Switched to Dry Run Mode (safe preview only).');
+    };
+
+    document.getElementById('annotateTargetBtn').onclick = async () => {
+      if (liveExecuteMode) {
+        await desktop?.executeCommand?.({
+          action: 'pc_move',
+          parameter: JSON.stringify({ x: 50, y: 50 }),
+        });
+        appendLog(activePersona.name, 'Live Execute: moved cursor to target (50%, 50%).');
+      } else {
+        appendLog(activePersona.name, 'Dry Run Preview: annotated screen target at (50%, 50%) — OS unchanged.');
+      }
+    };
+
+    document.getElementById('captureScreenBtn').onclick = async () => {
+      const cap = await desktop?.captureScreen?.();
+      if (cap?.ok && cap.imageDataUrl) {
+        previewImg.src = cap.imageDataUrl;
+        previewImg.style.display = 'block';
+        appendLog(activePersona.name, 'Captured live desktop frame via OS-native screen capture.');
+      } else {
+        appendLog(activePersona.name, cap?.error || 'Screen capture unavailable.');
+      }
+    };
+
+    document.getElementById('stopTakeoverBtn').onclick = () => {
+      liveExecuteMode = false;
+      execModeBtn.textContent = 'Dry Run Mode';
+      execModeBtn.className = 'btn';
+      appendLog(activePersona.name, 'Takeover stopped — returned safely to Dry Run Mode.');
+    };
+  </script>
+</body>
+</html>

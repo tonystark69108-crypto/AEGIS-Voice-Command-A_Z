@@ -1,0 +1,10 @@
+{
+  "name": "Remix AEGIS Voice Command A_Z",
+  "description": "Cross-platform voice command and automation assistant for PC, Mac, Android, and iOS with AI personas, live speech translation, document analysis, deep research, semantic search, and offline privacy mode.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
